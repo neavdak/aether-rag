@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AetherRAG — Offline Hybrid RAG</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #192233;
+      --border: #263248;
+      --text: #e6edf7;
+      --muted: #93a4bf;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand h1 {
+      font-size: 20px;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      font-size: 11px;
+      font-family: var(--mono);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--accent-2);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .health-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+    }
+    .pill strong { color: var(--text); font-weight: 600; }
+    .query-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1 1 320px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--surface-2);
+      color: var(--text);
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #0ea5e9;
+      color: #fff;
+    }
+    .btn-llm {
+      background: #059669;
+      border-color: #10b981;
+      color: #fff;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .chip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .status-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: var(--warn);
+    }
+    .status-banner.err {
+      background: rgba(248, 113, 113, 0.12);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: var(--err);
+    }
+    .timings {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .answer-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .answer-panel h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-2);
+    }
+    .answer-text {
+      white-space: pre-wrap;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .sources-list {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+    .sources-list div { margin-top: 4px; }
+    .hit-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .hit-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .hit-loc {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .hit-scores {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .hit-crumb {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    pre {
+      margin: 0;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>AetherRAG</h1>
+        <span class="badge">100% OFFLINE</span>
+      </div>
+      <div class="health-bar" id="healthBar">
+        <span class="pill">Connecting to <strong>/health</strong>...</span>
+      </div>
+    </header>
+
+    <section class="query-card">
+      <div class="input-row">
+        <input id="queryInput" type="text" value="What is the RPLiDAR A1M8 baud rate?" placeholder="Ask a question or search docs..." />
+        <button id="btnSearch" class="btn-primary" type="button">Hybrid Search</button>
+        <button id="btnAsk" class="btn-llm" type="button">Ask LLM</button>
+      </div>
+      <div class="chips">
+        <button class="chip" type="button" data-q="What is the RPLiDAR A1M8 baud rate?">What is the RPLiDAR A1M8 baud rate?</button>
+        <button class="chip" type="button" data-q="How is SLAM configured for indoor navigation?">How is SLAM configured for indoor navigation?</button>
+        <button class="chip" type="button" data-q="What happens on FS_OFFBOARD failsafe?">What happens on FS_OFFBOARD failsafe?</button>
+        <button class="chip" type="button" data-q="How does avoid_obstacles steer the drone?">How does avoid_obstacles steer the drone?</button>
+      </div>
+    </section>
+
+    <div id="statusBanner" class="status-banner"></div>
+    <div id="timingsBar" class="timings"></div>
+
+    <section id="answerPanel" class="answer-panel">
+      <h2>Grounded LLM Answer</h2>
+      <div id="answerText" class="answer-text"></div>
+      <div id="sourcesList" class="sources-list"></div>
+    </section>
+
+    <section id="hitsContainer"></section>
+  </div>
+
+  <script>
+    const queryInput = document.getElementById("queryInput");
+    const btnSearch = document.getElementById("btnSearch");
+    const btnAsk = document.getElementById("btnAsk");
+    const healthBar = document.getElementById("healthBar");
+    const statusBanner = document.getElementById("statusBanner");
+    const timingsBar = document.getElementById("timingsBar");
+    const answerPanel = document.getElementById("answerPanel");
+    const answerText = document.getElementById("answerText");
+    const sourcesList = document.getElementById("sourcesList");
+    const hitsContainer = document.getElementById("hitsContainer");
+
+    function esc(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setBusy(busy) {
+      btnSearch.disabled = busy;
+      btnAsk.disabled = busy;
+    }
+
+    function showStatus(msg, isError = false) {
+      if (!msg) {
+        statusBanner.style.display = "none";
+        statusBanner.textContent = "";
+        statusBanner.classList.remove("err");
+        return;
+      }
+      statusBanner.style.display = "block";
+      statusBanner.textContent = msg;
+      statusBanner.classList.toggle("err", isError);
+    }
+
+    function renderTimings(t) {
+      if (!t) {
+        timingsBar.innerHTML = "";
+        return;
+      }
+      timingsBar.innerHTML = [
+        `<span class="pill">total: <strong>${t.total_ms.toFixed(2)} ms</strong></span>`,
+        `<span class="pill">embed: <strong>${t.embed_ms.toFixed(2)} ms</strong></span>`,
+        `<span class="pill">bm25: <strong>${t.bm25_ms.toFixed(2)} ms</strong></span>`,
+        `<span class="pill">dense: <strong>${t.dense_ms.toFixed(2)} ms</strong></span>`,
+        `<span class="pill">fuse: <strong>${t.fuse_ms.toFixed(2)} ms</strong></span>`
+      ].join("");
+    }
+
+    function renderHits(hits) {
+      if (!hits || hits.length === 0) {
+        hitsContainer.innerHTML = `<div class="hit-card">No matching chunks found.</div>`;
+        return;
+      }
+      hitsContainer.innerHTML = hits.map((h, i) => `
+        <article class="hit-card">
+          <div class="hit-head">
+            <span class="hit-loc">[S${i + 1}] ${esc(h.path)}:${h.start_line}-${h.end_line}</span>
+            <div class="hit-scores">
+              <span class="pill">rrf <strong>${h.score.toFixed(4)}</strong></span>
+              <span class="pill">bm25 rank <strong>${h.bm25_rank ?? "-"}</strong></span>
+              <span class="pill">dense rank <strong>${h.dense_rank ?? "-"}</strong></span>
+            </div>
+          </div>
+          ${h.heading ? `<div class="hit-crumb">${esc(h.heading)}</div>` : ""}
+          <pre>${esc(h.text)}</pre>
+        </article>
+      `).join("");
+    }
+
+    function renderSources(sources) {
+      if (!sources || sources.length === 0) {
+        sourcesList.innerHTML = "";
+        return;
+      }
+      sourcesList.innerHTML = "<strong>Sources:</strong>" + sources.map(s =>
+        `<div>[${esc(s.label)}] ${esc(s.path)}:${s.start_line}-${s.end_line}${s.heading ? " — " + esc(s.heading) : ""}</div>`
+      ).join("");
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const h = await res.json();
+        healthBar.innerHTML = [
+          `<span class="pill">chunks: <strong>${h.chunks}</strong></span>`,
+          `<span class="pill">embedder: <strong>${esc(h.embedder)} (${h.dim}d)</strong></span>`,
+          `<span class="pill">open: <strong>${Number(h.store_open_ms).toFixed(2)} ms</strong></span>`,
+          `<span class="pill">llm: <strong>${esc(h.generator || "none")}</strong></span>`
+        ].join("");
+      } catch (e) {
+        healthBar.innerHTML = `<span class="pill">health error: ${esc(e.message)}</span>`;
+      }
+    }
+
+    async function runRetrieve() {
+      const query = queryInput.value.trim();
+      if (!query) return;
+      setBusy(true);
+      showStatus("");
+      answerPanel.style.display = "none";
+      try {
+        const res = await fetch("/v1/retrieve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, top_n: 5 })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        renderTimings(data.timings);
+        renderHits(data.hits);
+      } catch (e) {
+        showStatus(`Search failed: ${e.message}`, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function runAsk() {
+      const query = queryInput.value.trim();
+      if (!query) return;
+      setBusy(true);
+      answerPanel.style.display = "block";
+      answerText.textContent = "";
+      sourcesList.innerHTML = "";
+      hitsContainer.innerHTML = "";
+      showStatus("Retrieving context & evaluating prompt on CPU (~5–10s before first token)...");
+
+      try {
+        const res = await fetch("/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            messages: [{ role: "user", content: query }],
+            stream: true,
+            top_n: 3,
+            max_tokens: 160
+          })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let firstToken = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (payload === "[DONE]") {
+              showStatus("");
+              continue;
+            }
+            const chunk = JSON.parse(payload);
+            if (chunk.error) throw new Error(chunk.error);
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) {
+              if (!firstToken) {
+                firstToken = true;
+                showStatus("Streaming tokens...");
+              }
+              answerText.textContent += delta;
+            }
+            if (chunk.timings) renderTimings(chunk.timings);
+            if (chunk.sources) renderSources(chunk.sources);
+          }
+        }
+        showStatus("");
+      } catch (e) {
+        showStatus(`LLM request failed: ${e.message}`, true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    btnSearch.addEventListener("click", runRetrieve);
+    btnAsk.addEventListener("click", runAsk);
+    queryInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runRetrieve();
+    });
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        queryInput.value = chip.dataset.q || "";
+        runRetrieve();
+      });
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadHealth();
+      runRetrieve();
+    });
+  </script>
+</body>
+</html>

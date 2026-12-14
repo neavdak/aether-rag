@@ -1,0 +1,80 @@
+[package]
+name = "aether-rag"
+version = "0.1.0"
+edition = "2024"
+description = "Zero-dependency offline hybrid RAG engine in Rust"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/neavdak/aether-rag"
+keywords = ["rag", "bm25", "embeddings", "offline", "llm"]
+categories = ["command-line-utilities", "science", "text-processing"]
+
+[lib]
+name = "aether_rag"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aether-rag"
+path = "src/main.rs"
+
+[features]
+default = ["cpu", "pdf"]
+cpu = []
+pdf = ["dep:pdf-extract"]
+accelerate = [
+    "candle-core/accelerate",
+    "candle-nn/accelerate",
+    "candle-transformers/accelerate",
+]
+metal = [
+    "candle-core/metal",
+    "candle-nn/metal",
+    "candle-transformers/metal",
+]
+cuda = [
+    "candle-core/cuda",
+    "candle-nn/cuda",
+    "candle-transformers/cuda",
+]
+
+[dependencies]
+candle-core = "0.9"
+candle-nn = "0.9"
+candle-transformers = "0.9"
+tokenizers = "0.21"
+tantivy = "0.24"
+rkyv = "0.8"
+memmap2 = "0.9"
+rayon = "1"
+clap = { version = "4", features = ["derive"] }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+anyhow = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+ignore = "0.4"
+hf-hub = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+pdf-extract = { version = "0.9", optional = true }
+regex = "1"
+
+[dev-dependencies]
+tempfile = "3"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "retrieval_bench"
+harness = false
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

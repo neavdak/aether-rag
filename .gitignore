@@ -1,0 +1,8 @@
+target/
+target-accel/
+target-metal/
+rag_store/
+models/
+bench_corpus/
+bench_store/
+.DS_Store
